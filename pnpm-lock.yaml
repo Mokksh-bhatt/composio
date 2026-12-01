@@ -903,6 +903,37 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  ts/examples/convex:
+    dependencies:
+      '@ai-sdk/openai':
+        specifier: 'catalog:'
+        version: 4.0.75(zod@4.6.7)
+      '@composio/convex':
+        specifier: workspace:^
+        version: link:../../packages/convex
+      '@convex-dev/agent':
+        specifier: ^0.7.11
+        version: 0.7.11(@ai-sdk/provider-utils@5.0.85(zod@4.6.7))(@ai-sdk/provider@4.0.39)(ai@7.0.183(zod@4.6.7))(convex-helpers@0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.0)(hono@4.13.22)(prettier@3.10.1)(typescript@7.0.2)(zod@4.6.7))(convex@1.51.0)
+      ai:
+        specifier: 'catalog:'
+        version: 7.0.183(zod@4.6.7)
+      convex:
+        specifier: ^1.51.0
+        version: 1.51.0
+      convex-helpers:
+        specifier: ^0.1.137
+        version: 0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.0)(hono@4.13.22)(prettier@3.10.1)(typescript@7.0.2)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   ts/examples/error-handling-demo:
     dependencies:
       '@composio/core':
@@ -2659,6 +2690,20 @@ packages:
       effect: '*'
     peerDependenciesMeta:
       effect:
+        optional: true
+
+  '@convex-dev/agent@0.7.11':
+    resolution: {integrity: sha512-dNLsPmBpyeRJcwbiO9zem6Xu3v47RGacp+LhGXyZ2iSsHnJzSd+6T3RjCOTH2lchiI0fSBmbzkNevyxmS67YBg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@ai-sdk/provider': ^4.0.0
+      '@ai-sdk/provider-utils': ^5.0.0
+      ai: ^7.0.129
+      convex: ^1.46.0
+      convex-helpers: ^0.1.127
+      react: ^18.3.1 || ^19.0.0
+    peerDependenciesMeta:
+      react:
         optional: true
 
   '@copilotkit/aimock@1.47.0':
@@ -4628,9 +4673,6 @@ packages:
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
 
-  '@types/node@24.19.2':
-    resolution: {integrity: sha512-93d49wCWJkCyN87MxLpNN6KXPCwFw7bVUg79mGUV1OS40JGWwVCr8n61DXCSqz7CV6/VfPkb7xec7uP2M+QHWQ==}
-
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
 
@@ -5148,6 +5190,31 @@ packages:
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
+
+  convex-helpers@0.1.137:
+    resolution: {integrity: sha512-J4E3bFVido5jDD4WXx0/TTUvVBXmPfH+yFP3dgVMBwi6Hs9gAE17YZYnAV4xMEsQYC5w3PeIXOOXXuMVTC72QQ==}
+    hasBin: true
+    peerDependencies:
+      '@standard-schema/spec': ^1.0.0
+      convex: ^1.49.0
+      hono: '>=4.13.18 <5'
+      prettier: ^3.0.0
+      react: ^17.0.2 || ^18.0.0 || ^19.0.0
+      typescript: ^5.5 || ^6.0.0 || ^7.0.0
+      zod: ^3.25.0 || ^4.0.0
+    peerDependenciesMeta:
+      '@standard-schema/spec':
+        optional: true
+      hono:
+        optional: true
+      prettier:
+        optional: true
+      react:
+        optional: true
+      typescript:
+        optional: true
+      zod:
+        optional: true
 
   convex-test@0.0.75:
     resolution: {integrity: sha512-gdy/Hbk9ElB0cc8YDMUsNaI1b1sJlCAkgg1e8nUAzMHuJQWjrErs53IFsyWHene+Grbhi/S9s8lK5WE81/CFoA==}
@@ -8293,6 +8360,16 @@ snapshots:
     optionalDependencies:
       effect: 4.1.3
 
+  '@convex-dev/agent@0.7.11(@ai-sdk/provider-utils@5.0.85(zod@4.6.7))(@ai-sdk/provider@4.0.39)(ai@7.0.183(zod@4.6.7))(convex-helpers@0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.0)(hono@4.13.22)(prettier@3.10.1)(typescript@7.0.2)(zod@4.6.7))(convex@1.51.0)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.85(zod@4.6.7)
+      ai: 7.0.183(zod@4.6.7)
+      convex: 1.51.0
+      convex-helpers: 0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.0)(hono@4.13.22)(prettier@3.10.1)(typescript@7.0.2)(zod@4.6.7)
+    optionalDependencies:
+      '@ungap/structured-clone': 1.4.0
+
   '@copilotkit/aimock@1.47.0(vitest@5.1.0)':
     optionalDependencies:
       vitest: 5.1.0(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/ui@5.1.0)(vite@7.3.7(@types/node@26.6.6)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -10076,10 +10153,6 @@ snapshots:
 
   '@types/ms@2.1.0': {}
 
-  '@types/node@24.19.2':
-    dependencies:
-      undici-types: 7.24.6
-
   '@types/node@24.19.4':
     dependencies:
       undici-types: 7.24.6
@@ -10527,6 +10600,16 @@ snapshots:
   content-type@2.1.0: {}
 
   convert-source-map@2.0.0: {}
+
+  convex-helpers@0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.0)(hono@4.13.22)(prettier@3.10.1)(typescript@7.0.2)(zod@4.6.7):
+    dependencies:
+      convex: 1.51.0
+    optionalDependencies:
+      '@standard-schema/spec': 1.1.0
+      hono: 4.13.22
+      prettier: 3.10.1
+      typescript: 7.0.2
+      zod: 4.6.7
 
   convex-test@0.0.75(convex@1.51.0):
     dependencies:
@@ -11381,7 +11464,7 @@ snapshots:
       '@llamaindex/node-parser': 2.0.22(@llamaindex/core@0.6.22)(@llamaindex/env@0.1.30)(tree-sitter@0.22.4)(web-tree-sitter@0.24.7)
       '@llamaindex/workflow': 1.1.24(@llamaindex/core@0.6.22)(@llamaindex/env@0.1.30)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(hono@4.13.22)(zod@4.6.7)
       '@types/lodash': 4.17.24
-      '@types/node': 24.19.2
+      '@types/node': 24.19.4
       lodash: 4.18.1
       magic-bytes.js: 1.13.1
     transitivePeerDependencies:
