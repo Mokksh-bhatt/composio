@@ -194,6 +194,15 @@ export function dereferenceJsonSchema<T = unknown>(
   const root = schema as Record<string, unknown>;
   const visiting = new WeakSet<object>();
   let visited = 0;
+  type WalkMode = 'schema' | 'schema-map' | 'value';
+
+  const childModeFor = (parentMode: WalkMode, key: string): WalkMode => {
+    if (parentMode === 'value') return 'value';
+    if (parentMode === 'schema-map') return 'schema';
+    if (INSTANCE_VALUE_KEYWORDS.has(key)) return 'value';
+    if (SCHEMA_MAP_KEYWORDS.has(key) || key === 'dependencies') return 'schema-map';
+    return 'schema';
+  };
 
   // POLLUTING_KEYS filter prevents an attacker-shaped $defs entry from altering
   // the cloned node's prototype.
@@ -201,12 +210,16 @@ export function dereferenceJsonSchema<T = unknown>(
     obj: Record<string, unknown>,
     visitedRefs: ReadonlySet<string>,
     chainDepth: number,
-    nodeDepth: number
+    nodeDepth: number,
+    mode: WalkMode
   ): Record<string, unknown> =>
     Object.fromEntries(
       Object.entries(obj)
         .filter(([k]) => !POLLUTING_KEYS.has(k))
-        .map(([k, v]) => [k, walk(v, visitedRefs, chainDepth, nodeDepth + 1)])
+        .map(([k, v]) => [
+          k,
+          walk(v, visitedRefs, chainDepth, nodeDepth + 1, childModeFor(mode, k)),
+        ])
     );
 
   // `function` (not `const`) so `cloneChildren` above can call it via hoisting.
@@ -214,7 +227,8 @@ export function dereferenceJsonSchema<T = unknown>(
     node: unknown,
     visitedRefs: ReadonlySet<string>,
     chainDepth: number,
-    nodeDepth: number
+    nodeDepth: number,
+    mode: WalkMode
   ): unknown {
     if (nodeDepth >= MAX_NODE_DEPTH) {
       throw new JsonSchemaRefResolutionError(
@@ -232,7 +246,8 @@ export function dereferenceJsonSchema<T = unknown>(
       if (visiting.has(node)) return { ...CYCLE_BREAK_SENTINEL };
       visiting.add(node);
       try {
-        return node.map(item => walk(item, visitedRefs, chainDepth, nodeDepth + 1));
+        const itemMode: WalkMode = mode === 'value' ? 'value' : 'schema';
+        return node.map(item => walk(item, visitedRefs, chainDepth, nodeDepth + 1, itemMode));
       } finally {
         visiting.delete(node);
       }
@@ -241,6 +256,10 @@ export function dereferenceJsonSchema<T = unknown>(
     if (visiting.has(node)) return { ...CYCLE_BREAK_SENTINEL };
     visiting.add(node);
     try {
+      if (mode !== 'schema') {
+        return cloneChildren(node, visitedRefs, chainDepth, nodeDepth, mode);
+      }
+
       const ref = typeof node.$ref === 'string' ? node.$ref : null;
       // External refs and non-$ref nodes both pass through the same clone path.
       if (ref === null || !ref.startsWith('#')) {
@@ -249,7 +268,7 @@ export function dereferenceJsonSchema<T = unknown>(
           // resolver may fetch this and trigger SSRF or local-file disclosure.
           logger.warn(`Leaving external $ref untouched: ${ref}`);
         }
-        return cloneChildren(node, visitedRefs, chainDepth, nodeDepth);
+        return cloneChildren(node, visitedRefs, chainDepth, nodeDepth, mode);
       }
 
       if (chainDepth >= MAX_REF_CHAIN_DEPTH) {
@@ -277,7 +296,7 @@ export function dereferenceJsonSchema<T = unknown>(
         throwResolutionError(ref, result);
       }
       const nextRefs = new Set(visitedRefs).add(ref);
-      const resolved = walk(target, nextRefs, chainDepth + 1, nodeDepth + 1);
+      const resolved = walk(target, nextRefs, chainDepth + 1, nodeDepth + 1, 'schema');
 
       // Shallow-merge sibling keywords (Draft 2020-12 semantics: siblings win
       // on collision). Draft 7 ignores siblings entirely, but the Composio
@@ -287,13 +306,16 @@ export function dereferenceJsonSchema<T = unknown>(
       if (Object.keys(siblings).length === 0 || !isPlainObject(resolved)) {
         return resolved;
       }
-      return { ...resolved, ...cloneChildren(siblings, visitedRefs, chainDepth, nodeDepth) };
+      return {
+        ...resolved,
+        ...cloneChildren(siblings, visitedRefs, chainDepth, nodeDepth, 'schema'),
+      };
     } finally {
       visiting.delete(node);
     }
   }
 
-  const out = walk(root, new Set(), 0, 0);
+  const out = walk(root, new Set(), 0, 0, 'schema');
   if (isPlainObject(out)) {
     delete out.$defs;
     delete out.definitions;

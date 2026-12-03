@@ -445,6 +445,71 @@ class TestSentinelMode:
         assert out["properties"]["resolved"] == {"type": "integer"}
         assert out["properties"]["dangling"] == PERMISSIVE_WITH_HINT
 
+    def test_preserves_ref_shaped_values_in_instance_keywords(self):
+        out = dereference_json_schema(
+            {
+                "type": "object",
+                "$defs": {"Id": {"type": "string"}},
+                "properties": {
+                    "with_default": {
+                        "type": "object",
+                        "default": {"$ref": "#/$defs/Id"},
+                    },
+                    "with_const": {"const": {"$ref": "#/$defs/Missing"}},
+                    "with_enum": {"enum": [{"$ref": "#/$defs/Missing"}, "fallback"]},
+                    "with_examples": {
+                        "examples": [
+                            {"$ref": "#/$defs/Id"},
+                            {"nested": {"$ref": "https://example.com/external.json"}},
+                        ]
+                    },
+                    # Property names matching instance keywords remain schemas.
+                    "default": {"$ref": "#/$defs/Id"},
+                    "enum": {"$ref": "#/$defs/Id"},
+                    # Draft 2020-12 sibling instance data next to a real $ref.
+                    "ref_with_default": {
+                        "$ref": "#/$defs/Id",
+                        "default": {"$ref": "#/$defs/Missing"},
+                    },
+                },
+            },
+        )
+        assert out["properties"]["with_default"]["default"] == {"$ref": "#/$defs/Id"}
+        assert out["properties"]["with_const"]["const"] == {"$ref": "#/$defs/Missing"}
+        assert out["properties"]["with_enum"]["enum"] == [
+            {"$ref": "#/$defs/Missing"},
+            "fallback",
+        ]
+        assert out["properties"]["with_examples"]["examples"] == [
+            {"$ref": "#/$defs/Id"},
+            {"nested": {"$ref": "https://example.com/external.json"}},
+        ]
+        assert out["properties"]["default"] == {"type": "string"}
+        assert out["properties"]["enum"] == {"type": "string"}
+        assert out["properties"]["ref_with_default"] == {
+            "type": "string",
+            "default": {"$ref": "#/$defs/Missing"},
+        }
+
+    def test_sentinel_mode_does_not_rewrite_instance_keyword_values(self):
+        out = dereference_json_schema(
+            {
+                "type": "object",
+                "properties": {
+                    "filter": {
+                        "type": "object",
+                        "default": {"$ref": "#/$defs/Missing"},
+                        "examples": [{"$ref": "#/$defs/AlsoMissing"}],
+                    }
+                },
+            },
+            on_unresolved="sentinel",
+        )
+        assert out["properties"]["filter"]["default"] == {"$ref": "#/$defs/Missing"}
+        assert out["properties"]["filter"]["examples"] == [
+            {"$ref": "#/$defs/AlsoMissing"}
+        ]
+
 
 def test_max_ref_chain_depth_is_exposed():
     """Guard against accidental removal of the safety cap constant."""

@@ -57,6 +57,19 @@ UNRESOLVED_REF_DESCRIPTION = (
 UnresolvedRefStrategy = t.Literal["throw", "sentinel"]
 UnresolvedRefReason = t.Literal["missing-target", "malformed-pointer"]
 
+_INSTANCE_VALUE_KEYWORDS = frozenset({"const", "default", "enum", "examples"})
+_SCHEMA_MAP_KEYWORDS = frozenset(
+    {
+        "$defs",
+        "definitions",
+        "dependentSchemas",
+        "patternProperties",
+        "properties",
+        "dependencies",
+    }
+)
+_WalkMode = t.Literal["schema", "schema-map", "value"]
+
 # Callback invoked once per replaced node in ``"sentinel"`` mode.
 OnReplace = t.Callable[[str, "UnresolvedRefReason"], None]
 
@@ -161,6 +174,35 @@ def dereference_json_schema(
     visiting: t.Set[int] = set()
     visited = 0
 
+    def _child_mode(parent_mode: _WalkMode, key: str) -> _WalkMode:
+        if parent_mode == "value":
+            return "value"
+        if parent_mode == "schema-map":
+            return "schema"
+        if key in _INSTANCE_VALUE_KEYWORDS:
+            return "value"
+        if key in _SCHEMA_MAP_KEYWORDS:
+            return "schema-map"
+        return "schema"
+
+    def _clone_mapping(
+        obj: t.Mapping[str, t.Any],
+        visited_refs: t.FrozenSet[str],
+        chain_depth: int,
+        node_depth: int,
+        mode: _WalkMode,
+    ) -> t.Dict[str, t.Any]:
+        cloned: t.Dict[str, t.Any] = {}
+        for key, value in obj.items():
+            cloned[key] = walk(
+                value,
+                visited_refs,
+                chain_depth,
+                node_depth + 1,
+                _child_mode(mode, key),
+            )
+        return cloned
+
     # ``walk`` uses explicit loops (not comprehensions) so each level of schema
     # nesting costs exactly one Python stack frame. That keeps ``MAX_NODE_DEPTH``
     # the binding limit under the interpreter's default recursion ceiling, so a
@@ -171,6 +213,7 @@ def dereference_json_schema(
         visited_refs: t.FrozenSet[str],
         chain_depth: int,
         node_depth: int,
+        mode: _WalkMode = "schema",
     ) -> t.Any:
         nonlocal visited
         if node_depth >= MAX_NODE_DEPTH:
@@ -189,10 +232,11 @@ def dereference_json_schema(
                 return _cycle_break_sentinel()
             visiting.add(node_id)
             try:
+                item_mode: _WalkMode = "value" if mode == "value" else "schema"
                 cloned_list: t.List[t.Any] = []
                 for item in node:
                     cloned_list.append(
-                        walk(item, visited_refs, chain_depth, node_depth + 1)
+                        walk(item, visited_refs, chain_depth, node_depth + 1, item_mode)
                     )
                 return cloned_list
             finally:
@@ -206,6 +250,9 @@ def dereference_json_schema(
             return _cycle_break_sentinel()
         visiting.add(node_id)
         try:
+            if mode != "schema":
+                return _clone_mapping(node, visited_refs, chain_depth, node_depth, mode)
+
             ref = node.get("$ref")
             ref = ref if isinstance(ref, str) else None
 
@@ -214,10 +261,7 @@ def dereference_json_schema(
             if ref is None or not ref.startswith("#"):
                 if ref is not None:
                     logger.warning("Leaving external $ref untouched: %s", ref)
-                cloned: t.Dict[str, t.Any] = {}
-                for key, value in node.items():
-                    cloned[key] = walk(value, visited_refs, chain_depth, node_depth + 1)
-                return cloned
+                return _clone_mapping(node, visited_refs, chain_depth, node_depth, mode)
 
             if chain_depth >= MAX_REF_CHAIN_DEPTH:
                 raise JSONSchemaRefResolutionError(
@@ -242,7 +286,9 @@ def dereference_json_schema(
                 _raise_resolution_error(ref, resolution)
 
             next_refs = visited_refs | {ref}
-            resolved = walk(target, next_refs, chain_depth + 1, node_depth + 1)
+            resolved = walk(
+                target, next_refs, chain_depth + 1, node_depth + 1, "schema"
+            )
 
             # Shallow-merge sibling keywords next to ``$ref`` (Draft 2020-12:
             # siblings win on collision). Draft 7 ignores them, but the Composio
@@ -251,8 +297,11 @@ def dereference_json_schema(
             if not siblings or not _is_mapping(resolved):
                 return resolved
             merged = dict(resolved)
-            for key, value in siblings.items():
-                merged[key] = walk(value, visited_refs, chain_depth, node_depth + 1)
+            merged.update(
+                _clone_mapping(
+                    siblings, visited_refs, chain_depth, node_depth, "schema"
+                )
+            )
             return merged
         finally:
             visiting.discard(node_id)

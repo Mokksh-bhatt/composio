@@ -516,6 +516,68 @@ describe('dereferenceJsonSchema', () => {
       expect(out.properties.dangling).toEqual(PERMISSIVE);
     });
   });
+
+  describe('instance-value keywords', () => {
+    it('leaves $ref-shaped objects unchanged inside const, default, enum, and examples', () => {
+      const input = {
+        type: 'object',
+        $defs: {
+          Id: { type: 'string' },
+        },
+        properties: {
+          withDefault: {
+            type: 'object',
+            default: { $ref: '#/$defs/Id' },
+          },
+          withConst: {
+            const: { $ref: '#/$defs/Missing' },
+          },
+          withEnum: {
+            enum: [{ $ref: '#/$defs/Missing' }, 'fallback'],
+          },
+          withExamples: {
+            examples: [
+              { $ref: '#/$defs/Id' },
+              { nested: { $ref: 'https://example.com/external.json' } },
+            ],
+          },
+          // Properties whose names match instance keywords remain schemas.
+          default: { $ref: '#/$defs/Id' },
+          enum: { $ref: '#/$defs/Id' },
+          // Draft 2020-12 sibling instance keyword next to a real $ref.
+          refWithDefault: {
+            $ref: '#/$defs/Id',
+            default: { $ref: '#/$defs/Missing' },
+          },
+        },
+      };
+
+      const strictOut = dereferenceJsonSchema(input) as typeof input;
+      expect(strictOut.properties.withDefault.default).toEqual({ $ref: '#/$defs/Id' });
+      expect(strictOut.properties.withConst.const).toEqual({ $ref: '#/$defs/Missing' });
+      expect(strictOut.properties.withEnum.enum).toEqual([{ $ref: '#/$defs/Missing' }, 'fallback']);
+      expect(strictOut.properties.withExamples.examples).toEqual([
+        { $ref: '#/$defs/Id' },
+        { nested: { $ref: 'https://example.com/external.json' } },
+      ]);
+      expect(strictOut.properties.default).toEqual({ type: 'string' });
+      expect(strictOut.properties.enum).toEqual({ type: 'string' });
+      expect(strictOut.properties.refWithDefault).toEqual({
+        type: 'string',
+        default: { $ref: '#/$defs/Missing' },
+      });
+      // Original input is never mutated.
+      expect(input.properties.default).toEqual({ $ref: '#/$defs/Id' });
+
+      const lenientOut = dereferenceJsonSchema(input, { onUnresolved: 'sentinel' }) as typeof input;
+      expect(lenientOut.properties.withDefault.default).toEqual({ $ref: '#/$defs/Id' });
+      expect(lenientOut.properties.withConst.const).toEqual({ $ref: '#/$defs/Missing' });
+      expect(lenientOut.properties.withExamples.examples).toEqual([
+        { $ref: '#/$defs/Id' },
+        { nested: { $ref: 'https://example.com/external.json' } },
+      ]);
+    });
+  });
 });
 
 describe('deduplicateJsonSchemaRequiredArrays', () => {
